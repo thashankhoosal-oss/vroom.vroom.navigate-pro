@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>SafeRoute — Waste Picker Navigator</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="phone">
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="appbar">
+    <div class="appbar-brand">
+      <svg class="logo" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="24" cy="24" r="22" fill="#3FA15E"/>
+        <path d="M24 12 L30 22 H18 Z" fill="#F7F8F4"/>
+        <path d="M14 30 L20 20 L26 30 Z" fill="#1B5E3C" opacity="0.001"/>
+        <path d="M16 30 a8 8 0 0 1 16 0" stroke="#F7F8F4" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <circle cx="24" cy="30" r="2.4" fill="#F7F8F4"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-name">SafeRoute</span>
+        <span class="brand-sub">Solar Recycling Cart</span>
+      </div>
+    </div>
+    <div class="status-cluster">
+      <div class="battery-chip" id="headerBattery">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M3 7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="currentColor" stroke-width="1.6"/><path d="M19 10v4" stroke="currentColor" stroke-width="1.6"/><path d="M6 9h6v6H6z" fill="currentColor"/></svg>
+        <span id="headerBatteryPct">76%</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== SCREEN: ROUTE PLANNING ===================== -->
+  <main class="screen" id="screen-route" data-screen="route">
+    <div class="screen-head">
+      <h1>Plan a safe route</h1>
+      <p class="screen-sub">Quiet roads first. Highways avoided automatically.</p>
+    </div>
+
+    <div class="search-stack">
+      <label class="search-row" for="startInput">
+        <span class="search-icon dot-start" aria-hidden="true"></span>
+        <input id="startInput" type="text" placeholder="Starting point" autocomplete="off">
+        <button class="locate-btn" id="useMyLocationBtn" type="button" title="Use my current location" aria-label="Use my current location">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </label>
+      <label class="search-row" for="destInput">
+        <span class="search-icon dot-end" aria-hidden="true"></span>
+        <input id="destInput" type="text" placeholder="Search a place, e.g. 5th Avenue Depot" autocomplete="off">
+      </label>
+      <div class="suggest-list" id="suggestList" hidden></div>
+    </div>
+
+    <div class="route-toggle">
+      <button class="toggle-pill active" id="toggleAvoidMain" type="button" aria-pressed="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 2L2 7l10 5 10-5-10-5Z" stroke="currentColor" stroke-width="1.8"/></svg>
+        Avoid main roads
+      </button>
+      <button class="toggle-pill active" id="toggleWellLit" type="button" aria-pressed="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Prefer well-lit
+      </button>
+    </div>
+
+    <button class="primary-btn" id="getRouteBtn" type="button">Get safest route</button>
+
+    <div class="map-card" id="routeMapCard">
+      <div id="routeMap" class="leaflet-map" role="img" aria-label="Map showing safest route"></div>
+      <div class="map-status" id="routeMapStatus" hidden></div>
+      <div class="map-legend">
+        <span><i class="legend-swatch safe"></i>Route on the map</span>
+        <span>Drag the green pin to set your start</span>
+      </div>
+    </div>
+
+    <div class="route-summary" id="routeSummary" hidden>
+      <div class="summary-stat">
+        <span class="summary-num" id="sumDistance">—</span>
+        <span class="summary-label">km</span>
+      </div>
+      <div class="summary-stat">
+        <span class="summary-num" id="sumTime">—</span>
+        <span class="summary-label">min drive</span>
+      </div>
+      <div class="summary-stat safe-stat">
+        <span class="summary-num" id="sumSafety">—</span>
+        <span class="summary-label">safety score</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================== SCREEN: COLLECTION POINTS ===================== -->
+  <main class="screen" id="screen-points" data-screen="points" hidden>
+    <div class="screen-head">
+      <h1>Collection points</h1>
+      <p class="screen-sub">Drop-offs and recycling bins near you.</p>
+    </div>
+
+    <label class="search-row standalone" for="pointsSearch">
+      <span class="search-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </span>
+      <input id="pointsSearch" type="text" placeholder="Search location name...">
+    </label>
+
+    <div class="map-card">
+      <div id="pointsMap" class="leaflet-map" role="img" aria-label="Map of collection points"></div>
+    </div>
+
+    <button class="add-location-btn" id="addLocationBtn" type="button">+ Add this location</button>
+
+    <h2 class="list-heading">Recycling points</h2>
+    <ul class="point-list" id="pointList">
+      <!-- populated by JS -->
+    </ul>
+  </main>
+
+  <!-- ===================== SCREEN: BATTERY & SOLAR ===================== -->
+  <main class="screen" id="screen-battery" data-screen="battery" hidden>
+    <div class="screen-head">
+      <h1>Battery &amp; solar</h1>
+      <p class="screen-sub">Keep your cart powered through the route.</p>
+    </div>
+
+    <div class="battery-card">
+      <div class="battery-card-top">
+        <span class="battery-card-label">Battery level</span>
+        <span class="battery-card-pct" id="bigBatteryPct">76%</span>
+      </div>
+      <div class="battery-track">
+        <div class="battery-fill" id="batteryFill" style="width:76%"></div>
+      </div>
+      <div class="battery-card-bottom">
+        <span class="charging-pill" id="chargingPill">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill="currentColor"/></svg>
+          Charging from solar
+        </span>
+        <span class="range-est" id="rangeEst">≈ 14 km range left</span>
+      </div>
+    </div>
+
+    <h2 class="list-heading">Nearby charge &amp; battery points</h2>
+    <ul class="point-list" id="batteryPointList">
+      <!-- populated by JS -->
+    </ul>
+  </main>
+
+  <!-- ===================== SCREEN: SAFETY / SOS ===================== -->
+  <main class="screen" id="screen-safety" data-screen="safety" hidden>
+    <div class="sos-band" id="sosBand">
+      <button class="sos-btn" id="sosBtn" type="button" aria-pressed="false">
+        <span class="sos-btn-label">SOS</span>
+        <span class="sos-btn-sub">Press and hold for emergency</span>
+      </button>
+    </div>
+
+    <div class="location-card">
+      <div class="location-row">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 21s-7-7.2-7-12a7 7 0 1 1 14 0c0 4.8-7 12-7 12Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9" r="2.4" stroke="currentColor" stroke-width="1.8"/></svg>
+        <div>
+          <span class="location-label">Current location</span>
+          <span class="location-value" id="currentAddress">Locating…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="contact-card">
+      <h2 class="list-heading no-pad">Emergency contact</h2>
+      <div class="contact-row">
+        <div class="contact-avatar">JD</div>
+        <div class="contact-info">
+          <span class="contact-name" id="contactName">John D.</span>
+          <span class="contact-number" id="contactNumber">+27 82 001 1122</span>
+        </div>
+        <a class="call-btn" id="callContactBtn" href="tel:+27820011122" aria-label="Call emergency contact">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6.6 10.8a14 14 0 0 0 6.6 6.6l2.2-2.2a1.4 1.4 0 0 1 1.4-.34 11 11 0 0 0 3.4.56 1.4 1.4 0 0 1 1.4 1.4v3a1.4 1.4 0 0 1-1.4 1.4C10.6 21.2 2.8 13.4 2.8 4 2.8 3.2 3.4 2.6 4.2 2.6h3a1.4 1.4 0 0 1 1.4 1.4 11 11 0 0 0 .56 3.4 1.4 1.4 0 0 1-.34 1.4L6.6 10.8Z" fill="currentColor"/></svg>
+        </a>
+      </div>
+      <button class="edit-contact-btn" id="editContactBtn" type="button">Edit emergency contact</button>
+    </div>
+
+    <div class="sos-log" id="sosLog" hidden>
+      <div class="sos-log-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 8v5M12 16.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.8"/></svg>
+      </div>
+      <span id="sosLogText">Alert sent at —</span>
+    </div>
+  </main>
+
+  <!-- ===================== BOTTOM NAV ===================== -->
+  <nav class="tabbar" aria-label="Main navigation">
+    <button class="tab active" data-target="route" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 3v15M15 6v15" stroke="currentColor" stroke-width="1.7"/></svg>
+      <span>Route</span>
+    </button>
+    <button class="tab" data-target="points" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 7l1.5 12.5a2 2 0 0 0 2 1.5h9a2 2 0 0 0 2-1.5L20 7M9 7V4.8A1.8 1.8 0 0 1 10.8 3h2.4A1.8 1.8 0 0 1 15 4.8V7" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+      <span>Points</span>
+    </button>
+    <button class="tab" data-target="battery" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="7" width="16" height="10" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M21 10v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M8 9.5 6 12h2.6L7.6 14.5 11 11h-2.4L9.6 9.5H8Z" fill="currentColor"/></svg>
+      <span>Battery</span>
+    </button>
+    <button class="tab" data-target="safety" type="button">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 2.5 4 5.5v6c0 5.2 3.4 8.6 8 10 4.6-1.4 8-4.8 8-10v-6L12 2.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 8v4.5M12 15h.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      <span>Safety</span>
+    </button>
+  </nav>
+
+</div>
+
+<!-- ===================== SOS CONFIRM OVERLAY ===================== -->
+<div class="overlay" id="sosOverlay" hidden>
+  <div class="overlay-card sos-overlay-card" id="sosOverlayCard">
+    <div class="overlay-icon">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M12 8v5M12 16.5h.01" stroke="white" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="9.5" stroke="white" stroke-width="2"/></svg>
+    </div>
+    <h2 id="sosOverlayTitle">Sending SOS alert…</h2>
+    <p id="sosOverlaySub">Sharing your live location with John D.</p>
+    <button class="cancel-sos-btn" id="cancelSosBtn" type="button">Cancel</button>
+  </div>
+</div>
+
+<!-- ===================== EDIT CONTACT OVERLAY ===================== -->
+<div class="overlay" id="contactOverlay" hidden>
+  <div class="overlay-card">
+    <h2>Emergency contact</h2>
+    <label class="field-label" for="contactNameInput">Name</label>
+    <input class="field-input" id="contactNameInput" type="text" placeholder="e.g. John D.">
+    <label class="field-label" for="contactNumberInput">Phone number</label>
+    <input class="field-input" id="contactNumberInput" type="tel" placeholder="+27 00 000 0000">
+    <div class="overlay-actions">
+      <button class="secondary-btn" id="cancelContactBtn" type="button">Cancel</button>
+      <button class="primary-btn" id="saveContactBtn" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js"></script>
+</body>
+</html>
